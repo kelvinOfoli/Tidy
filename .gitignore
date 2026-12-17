@@ -1,0 +1,9 @@
+.build/
+build/
+.swiftpm/
+*.xcodeproj
+DerivedData/
+.DS_Store
+*.png
+!docs/*.png
+scripts/.signing-identity
