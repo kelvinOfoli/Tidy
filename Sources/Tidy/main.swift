@@ -1,30 +1,47 @@
 import AppKit
-import StayPutCore
+import TidyCore
 import SwiftUI
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+AppSettings.registerDefaults()
 
 let arguments = CommandLine.arguments
 if let i = arguments.firstIndex(of: "--snapshot"), i + 1 < arguments.count {
     // Developer check: builds the overlay off screen and saves it as a PNG. Shows nothing,
-    // closes nothing. Usage: StayPut --snapshot overlay.png
+    // closes nothing. Usage: Tidy --snapshot overlay.png
     let path = arguments[i + 1]
     Task { @MainActor in
         exit(await DevSnapshot.run(to: URL(fileURLWithPath: path)))
     }
     app.run()
 } else if arguments.contains("--self-test") {
-    // Developer check: closes and switches to windows titled "StayPut Test N" only
+    // Developer check: closes and switches to windows titled "Tidy Test N" only
     // (open them with scripts/testwindows). Never touches any other window.
     Task { @MainActor in exit(await DevSelfTest.run()) }
+    app.run()
+} else if let i = arguments.firstIndex(of: "--settings-snapshot"), i + 1 < arguments.count {
+    // Developer check: renders the Settings page off screen to a PNG.
+    let path = arguments[i + 1]
+    Task { @MainActor in
+        let center = ShortcutCenter {}
+        let view = SettingsWindow.renderView(shortcuts: center)
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        try? await Task.sleep(for: .milliseconds(400))
+        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        exit(0)
+    }
     app.run()
 } else if arguments.contains("--why-unclosable") {
     // Developer check: explains, per window, why the close button would be disabled. Read only.
     Task { @MainActor in exit(await DevWhyUnclosable.run()) }
     app.run()
 } else if arguments.contains("--click-test") {
-    // Developer check: shows the overlay with only the "StayPut Test N" windows and clicks it.
+    // Developer check: shows the overlay with only the "Tidy Test N" windows and clicks it.
     Task { @MainActor in exit(await DevClickTest.run()) }
     app.run()
 } else {
@@ -87,7 +104,7 @@ enum DevSelfTest {
     static func run() async -> Int32 {
         let ax = AXWindows()
         guard let all = try? await WindowCatalog.snapshot(ax: ax) else { print("window list failed"); return 1 }
-        let tests = all.flatMap(\.windows).filter { $0.title.hasPrefix("StayPut Test") }.sorted { $0.title < $1.title }
+        let tests = all.flatMap(\.windows).filter { $0.title.hasPrefix("Tidy Test") }.sorted { $0.title < $1.title }
         print("test windows: \(tests.map(\.title))")
         guard tests.count >= 2 else { print("open scripts/testwindows first"); return 1 }
         let section = WindowSection(title: "Test", isCurrent: true, windows: tests)
@@ -121,16 +138,17 @@ enum DevSelfTest {
 @MainActor
 enum DevClickTest {
     /// Drives the real overlay with synthetic mouse and key events against the three
-    /// "StayPut Test N" windows only:
+    /// "Tidy Test N" windows only:
     ///   1. × on a window treated as unreachable  -> ⌘W fallback closes it, overview stays open
     ///   2. Delete on the selected tile            -> normal close button
     ///   3. Q then Return                          -> quit confirmation, the test app quits
     static func run() async -> Int32 {
-        UserDefaults.standard.removeObject(forKey: OverlayModel.skipQuitConfirmKey)
+        AppSettings.registerDefaults()
+        AppSettings.confirmQuit = true
         let controller = OverlayController()
-        controller.windowFilter = { $0.title.hasPrefix("StayPut Test") }
+        controller.windowFilter = { $0.title.hasPrefix("Tidy Test") }
         guard let found = try? await WindowCatalog.snapshot(ax: AXWindows()) else { return 1 }
-        let ids = Dictionary(found.flatMap(\.windows).filter { $0.title.hasPrefix("StayPut Test") }.map { ($0.title, $0.id) },
+        let ids = Dictionary(found.flatMap(\.windows).filter { $0.title.hasPrefix("Tidy Test") }.map { ($0.title, $0.id) },
                              uniquingKeysWith: { a, _ in a })
         guard let testPid = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == "TestWindows" })?.processIdentifier,
               let front = KeystrokeClose.frontWindow(of: testPid), ids.values.contains(front) else {
@@ -154,7 +172,7 @@ enum DevClickTest {
 
         let primaryHeight = NSScreen.screens[0].frame.height
         func global(_ p: CGPoint) -> CGPoint {
-            CGPoint(x: screen.frame.minX + p.x, y: primaryHeight - (screen.frame.maxY - (OverlayModel.headerHeight + p.y)))
+            CGPoint(x: screen.frame.minX + p.x, y: primaryHeight - (screen.frame.maxY - (model.topInset + p.y)))
         }
         func move(_ t: PlacedTile) {
             CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: global(CGPoint(x: t.frame.midX, y: t.frame.midY)), mouseButton: .left)?.post(tap: .cghidEventTap)
@@ -165,10 +183,10 @@ enum DevClickTest {
             }
         }
         func key(_ code: CGKeyCode) {
-            // Sent to StayPut only, so a stray keypress can never land in another app.
+            // Sent to Tidy only, so a stray keypress can never land in another app.
             for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)?.postToPid(getpid()) }
         }
-        func state(_ id: CGWindowID) -> String { String(describing: model.board.status(of: id)).replacingOccurrences(of: "Optional(StayPutCore.TileStatus.", with: "").replacingOccurrences(of: ")", with: "") }
+        func state(_ id: CGWindowID) -> String { String(describing: model.board.status(of: id)).replacingOccurrences(of: "Optional(TidyCore.TileStatus.", with: "").replacingOccurrences(of: ")", with: "") }
 
         // 1. ⌘W fallback
         move(t1)

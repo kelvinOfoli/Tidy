@@ -1,6 +1,7 @@
+import Foundation
 import CoreGraphics
 import Testing
-@testable import StayPutCore
+@testable import TidyCore
 
 private let screen = CGSize(width: 1728, height: 1050)
 
@@ -106,4 +107,34 @@ private func items(_ count: Int, start: UInt32 = 1, size: CGSize = CGSize(width:
     board.select(1)
     #expect(board.selection == 1)
     #expect(board.openCount == 2)
+}
+
+// MARK: - Shortcut
+
+@Test func shortcutsReadInMenuOrder() {
+    #expect(Shortcut.default.displayString == "⌃⌥Space")
+    let s = Shortcut(keyCode: 40, modifiers: Shortcut.command | Shortcut.shift, keyLabel: "K")
+    #expect(s.displayString == "⇧⌘K")
+    let all = Shortcut(keyCode: 40, modifiers: Shortcut.command | Shortcut.shift | Shortcut.option | Shortcut.control, keyLabel: "K")
+    #expect(all.displayString == "⌃⌥⇧⌘K")
+}
+
+@Test func shortcutsNeedARealModifierUnlessFunctionKey() {
+    #expect(Shortcut(keyCode: 40, modifiers: 0, keyLabel: "K").isValid == false)
+    #expect(Shortcut(keyCode: 40, modifiers: Shortcut.shift, keyLabel: "K").isValid == false)
+    #expect(Shortcut(keyCode: 40, modifiers: Shortcut.option, keyLabel: "K").isValid)
+    #expect(Shortcut(keyCode: 96, modifiers: 0, keyLabel: "F5").isValid)
+}
+
+@Test func keyLabels() {
+    #expect(Shortcut.label(forKeyCode: 49, characters: " ") == "Space")
+    #expect(Shortcut.label(forKeyCode: 96, characters: nil) == "F5")
+    #expect(Shortcut.label(forKeyCode: 40, characters: "k") == "K")
+    #expect(Shortcut.label(forKeyCode: 126, characters: "\u{F700}") == "↑")
+}
+
+@Test func shortcutSurvivesSaving() throws {
+    let s = Shortcut(keyCode: 40, modifiers: Shortcut.command | Shortcut.option, keyLabel: "K")
+    let data = try JSONEncoder().encode(s)
+    #expect(try JSONDecoder().decode(Shortcut.self, from: data) == s)
 }

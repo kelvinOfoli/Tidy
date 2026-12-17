@@ -1,4 +1,4 @@
-// Opens three plain windows titled "StayPut Test 1..3" for trying close/switch/quit safely.
+// Opens three plain windows titled "Tidy Test 1..3" for trying close/switch/quit safely.
 // Has a normal File › Close (⌘W) and Quit (⌘Q) menu so the ⌘W fallback can be tested.
 import AppKit
 let app = NSApplication.shared
@@ -17,7 +17,7 @@ var windows: [NSWindow] = []
 for i in 1...3 {
     let w = NSWindow(contentRect: NSRect(x: 200 + i * 60, y: 200 + i * 40, width: 420, height: 280),
                      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    w.title = "StayPut Test \(i)"
+    w.title = "Tidy Test \(i)"
     w.isReleasedWhenClosed = false
     let label = NSTextField(labelWithString: "Test window \(i)")
     label.font = .systemFont(ofSize: 28)

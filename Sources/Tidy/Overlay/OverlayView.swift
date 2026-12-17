@@ -1,5 +1,5 @@
 import AppKit
-import StayPutCore
+import TidyCore
 import SwiftUI
 
 struct OverlayView: View {
@@ -20,7 +20,7 @@ struct OverlayView: View {
 
             VStack(spacing: 0) {
                 HeaderBar(model: model)
-                    .frame(height: OverlayModel.headerHeight)
+                    .frame(height: model.topInset)
                 if model.board.layout.tiles.isEmpty {
                     Spacer()
                     Text("No windows open").font(.title2).foregroundStyle(.white.opacity(0.7))
@@ -78,6 +78,7 @@ struct OverlayView: View {
                         thumbnail: model.thumbnails[tile.id],
                         isSelected: model.board.selection == tile.id,
                         route: model.routes[tile.id],
+                        fallbackEnabled: model.keystrokeFallback,
                         note: model.notes[tile.id],
                         onHover: { inside in
                             if inside { model.select(tile.id) }
@@ -100,10 +101,9 @@ private struct HeaderBar: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Label("StayPut", systemImage: "square.grid.2x2")
-                .font(.system(size: 14, weight: .semibold))
-            Text(summary)
-                .foregroundStyle(.white.opacity(0.7))
+            if model.topBar != .none {
+                Text(summary).foregroundStyle(.white.opacity(0.7))
+            }
             Spacer()
             if !model.accessibilityOn {
                 Button {
@@ -119,8 +119,10 @@ private struct HeaderBar: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text("click: switch   ·   × / ⌫: close   ·   Q: quit app   ·   right-click: more   ·   esc: done")
-                .foregroundStyle(.white.opacity(0.5))
+            if model.topBar == .countAndHints {
+                Text("click: switch   ·   × / ⌫: close   ·   Q: quit app   ·   right-click: more   ·   esc: done")
+                    .foregroundStyle(.white.opacity(0.5))
+            }
         }
         .font(.system(size: 12))
         .foregroundStyle(.white)
@@ -145,6 +147,8 @@ struct TileView: View {
     let isSelected: Bool
     /// nil while still being looked up; the × works meanwhile and resolves on click.
     let route: CloseRoute?
+    /// Whether the ⌘W fallback is turned on in Settings.
+    let fallbackEnabled: Bool
     let note: String?
     let onHover: (Bool) -> Void
     let onActivate: () -> Void
@@ -184,7 +188,7 @@ struct TileView: View {
                 .scaleEffect(isSelected ? 1.03 : 1)
 
             if (isSelected && status != .closing) || status == .needsAttention {
-                CloseButton(route: route, action: onClose)
+                CloseButton(route: route, fallbackEnabled: fallbackEnabled, action: onClose)
                     .offset(x: -10, y: -10)
             }
 
@@ -205,8 +209,8 @@ struct TileView: View {
         .help(helpText)
         .contextMenu {
             Button("Switch to Window", action: onActivate)
-            Button(route == .keystroke ? "Close Window (sends ⌘W)" : "Close Window", action: onClose)
-                .disabled(route == .blocked || status == .closing)
+            Button(route == .keystroke && fallbackEnabled ? "Close Window (sends ⌘W)" : "Close Window", action: onClose)
+                .disabled(route == .blocked || (route == .keystroke && !fallbackEnabled) || status == .closing)
             Divider()
             Button("Quit \(window.appName)", action: onQuit)
         }
@@ -274,7 +278,8 @@ struct TileView: View {
 
     private var helpText: String {
         switch route {
-        case .keystroke: "\(window.displayTitle)\n\(window.appName) hides this window from other apps, so × brings it forward and presses ⌘W."
+        case .keystroke where fallbackEnabled: "\(window.displayTitle)\n\(window.appName) hides this window from other apps, so × brings it forward and presses ⌘W."
+        case .keystroke: "\(window.displayTitle)\n\(window.appName) hides this window's close button. Turn on the ⌘W option in Tidy Settings to close it from here."
         case .blocked: "\(window.displayTitle)\n\(window.appName) has turned off this window's close button."
         default: window.displayTitle
         }
@@ -288,14 +293,15 @@ struct TileView: View {
 
 private struct CloseButton: View {
     let route: CloseRoute?
+    let fallbackEnabled: Bool
     let action: () -> Void
 
-    private var enabled: Bool { route != .blocked }
+    private var enabled: Bool { route != .blocked && !(route == .keystroke && !fallbackEnabled) }
 
     var body: some View {
         Button(action: action) {
             Group {
-                if route == .keystroke {
+                if route == .keystroke && fallbackEnabled {
                     Text("⌘W").font(.system(size: 10, weight: .bold)).frame(width: 34, height: 26)
                         .background(Capsule().fill(Color(red: 0.25, green: 0.22, blue: 0.12)))
                         .overlay(Capsule().strokeBorder(.yellow.opacity(0.6), lineWidth: 1))

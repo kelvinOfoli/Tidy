@@ -1,12 +1,12 @@
 import Foundation
 import os
 
-/// Writes to the system log and to ~/Library/Logs/StayPut.log, so a bug report can include it.
+/// Writes to the system log and to ~/Library/Logs/Tidy.log, so a bug report can include it.
 enum Log {
-    private static let logger = Logger(subsystem: "io.github.stayput.StayPut", category: "app")
-    private static let queue = DispatchQueue(label: "stayput.log")
+    private static let logger = Logger(subsystem: "io.github.kelvinofoli.Tidy", category: "app")
+    private static let queue = DispatchQueue(label: "tidy.log")
     private static let url = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Logs/StayPut.log")
+        .appendingPathComponent("Library/Logs/Tidy.log")
 
     static func write(_ message: String) {
         logger.notice("\(message, privacy: .public)")

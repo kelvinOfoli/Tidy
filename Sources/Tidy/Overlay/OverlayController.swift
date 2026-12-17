@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A full-screen panel that can take the keyboard without making StayPut the active app,
+/// A full-screen panel that can take the keyboard without making Tidy the active app,
 /// so the app you were in stays active if you just press Esc.
 final class OverlayPanel: NSPanel {
     init(screen: NSScreen) {
@@ -59,9 +59,14 @@ final class OverlayController {
         var sections: [WindowSection]
         do {
             sections = try await WindowCatalog.snapshot(ax: ax)
+            let scope = AppSettings.desktopScope, showMinimised = AppSettings.showMinimised
+            sections = sections.filter { s in
+                if s.isMinimised { return showMinimised }
+                return scope == .all || s.isCurrent
+            }
             if let windowFilter {
                 sections = sections
-                    .map { WindowSection(title: $0.title, isCurrent: $0.isCurrent, windows: $0.windows.filter(windowFilter)) }
+                    .map { WindowSection(title: $0.title, isCurrent: $0.isCurrent, windows: $0.windows.filter(windowFilter), isMinimised: $0.isMinimised) }
                     .filter { !$0.windows.isEmpty }
             }
         } catch {

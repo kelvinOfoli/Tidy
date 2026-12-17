@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "StayPut",
+    name: "Tidy",
     platforms: [.macOS(.v14)],
     targets: [
         // Pure logic: grid layout, tile states, keyboard navigation. No AppKit, fully unit-tested.
-        .target(name: "StayPutCore"),
+        .target(name: "TidyCore"),
         // The menu-bar app: window discovery, thumbnails, Accessibility, overlay UI.
         .executableTarget(
-            name: "StayPut",
-            dependencies: ["StayPutCore"],
+            name: "Tidy",
+            dependencies: ["TidyCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-        .testTarget(name: "StayPutCoreTests", dependencies: ["StayPutCore"]),
+        .testTarget(name: "TidyCoreTests", dependencies: ["TidyCore"]),
     ]
 )

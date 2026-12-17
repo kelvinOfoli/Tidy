@@ -27,10 +27,10 @@ enum Permissions {
     @MainActor
     static func explainScreenRecording(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "StayPut can't see your windows yet"
+        alert.messageText = "Tidy can't see your windows yet"
         alert.informativeText = """
-        Turn on StayPut under Privacy & Security › Screen & System Audio Recording, then try again. \
-        StayPut only uses it to draw window thumbnails; nothing is recorded or sent anywhere.
+        Turn on Tidy under Privacy & Security › Screen & System Audio Recording, then try again. \
+        Tidy only uses it to draw window thumbnails; nothing is recorded or sent anywhere.
 
         (\(error.localizedDescription))
         """

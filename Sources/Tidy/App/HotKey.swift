@@ -18,7 +18,7 @@ final class HotKey {
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handlerRef)
         guard installed == noErr else { return nil }
 
-        let id = EventHotKeyID(signature: OSType(0x5354_5055) /* STPU */, id: 1)
+        let id = EventHotKeyID(signature: OSType(0x5449_4459) /* TIDY */, id: 1)
         let registered = RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), id,
                                              GetApplicationEventTarget(), 0, &hotKeyRef)
         guard registered == noErr else {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/StayPut.app.
+# Builds build/Tidy.app.
 #
 # macOS ties Accessibility and Screen Recording permission to the app's code signature.
 # With the default ad-hoc signature, every rebuild counts as a new app and you have to
@@ -9,12 +9,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 swift build -c release
-BIN="$(swift build -c release --show-bin-path)/StayPut"
-APP=build/StayPut.app
+BIN="$(swift build -c release --show-bin-path)/Tidy"
+APP=build/Tidy.app
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/StayPut"
+cp "$BIN" "$APP/Contents/MacOS/Tidy"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 # SIGN_IDENTITY, else the one saved in scripts/.signing-identity (not committed), else ad-hoc.

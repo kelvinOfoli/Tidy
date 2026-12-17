@@ -1,5 +1,5 @@
 import AppKit
-import StayPutCore
+import TidyCore
 
 struct QuitRequest: Equatable {
     let pid: pid_t
@@ -23,11 +23,13 @@ final class OverlayModel: ObservableObject {
     @Published var quitDontAskAgain = false
     /// Without Accessibility we can show windows but not close or switch to them.
     let accessibilityOn = AXWindows.isTrusted
+    let topBar = AppSettings.topBar
+    let keystrokeFallback = AppSettings.keystrokeFallback
+    /// Space above the grid: room for the top bar, or for the Accessibility warning.
+    let topInset: CGFloat
 
     let sections: [WindowSection]
     let windows: [CGWindowID: WindowInfo]
-    static let headerHeight: CGFloat = 56
-    static let skipQuitConfirmKey = "skipQuitConfirmation"
 
     var onDismiss: () -> Void = {}
     /// Brings the window forward and sends ⌘W. Provided by the controller, which owns the panel.
@@ -43,6 +45,7 @@ final class OverlayModel: ObservableObject {
         for w in sections.flatMap(\.windows) { all[w.id] = w }
         self.windows = all
         self.thumbnails = cachedThumbnails.filter { all[$0.key] != nil }
+        self.topInset = (AppSettings.topBar == .none && AXWindows.isTrusted) ? 12 : 56
 
         let layout = LayoutEngine.layout(
             sections.map { s in
@@ -51,7 +54,7 @@ final class OverlayModel: ObservableObject {
                     items: s.windows.map { LayoutItem(id: $0.id, size: $0.frame.size) }
                 )
             },
-            in: CGSize(width: screenSize.width, height: screenSize.height - Self.headerHeight)
+            in: CGSize(width: screenSize.width, height: screenSize.height - topInset)
         )
         self.board = TileBoard(layout: layout)
     }
@@ -144,6 +147,10 @@ final class OverlayModel: ObservableObject {
                 board.setStatus(.open, for: id)
                 notes[id] = "\(window.appName) doesn't allow closing this window."
                 return
+            case .keystroke where !keystrokeFallback:
+                board.setStatus(.open, for: id)
+                notes[id] = "\(window.appName) hides this close button. Click to switch to it."
+                return
             case .keystroke:
                 Log.write("close via ⌘W: \(window.appName) [\(id)]")
                 guard await enqueueKeystrokeClose(window) else {
@@ -193,7 +200,7 @@ final class OverlayModel: ObservableObject {
         guard let window = windows[id], board.status(of: id) != .closed else { return }
         let count = windows.values.filter { $0.pid == window.pid && board.status(of: $0.id) != .closed }.count
         let request = QuitRequest(pid: window.pid, appName: window.appName, windowCount: count)
-        if UserDefaults.standard.bool(forKey: Self.skipQuitConfirmKey) {
+        if !AppSettings.confirmQuit {
             performQuit(request)
         } else {
             quitDontAskAgain = false
@@ -204,7 +211,7 @@ final class OverlayModel: ObservableObject {
     func confirmQuit() {
         guard let request = pendingQuit else { return }
         pendingQuit = nil
-        if quitDontAskAgain { UserDefaults.standard.set(true, forKey: Self.skipQuitConfirmKey) }
+        if quitDontAskAgain { AppSettings.confirmQuit = false }
         performQuit(request)
     }
 
@@ -291,7 +298,7 @@ final class OverlayModel: ObservableObject {
         case 36, 76: activateSelected() // return, enter
         case 51, 117: closeSelected() // delete, forward delete
         case 13: closeSelected() // w or ⌘W
-        case 12 where flags.contains(.command): break // swallow ⌘Q so it doesn't quit StayPut
+        case 12 where flags.contains(.command): break // swallow ⌘Q so it doesn't quit Tidy
         case 12: quitSelected() // q
         default: return false
         }

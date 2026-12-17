@@ -18,6 +18,7 @@ struct WindowSection {
     let title: String
     let isCurrent: Bool
     let windows: [WindowInfo]
+    var isMinimised = false
 }
 
 /// Takes a snapshot of every real window across all Spaces and displays, grouped by Space.
@@ -85,7 +86,7 @@ enum WindowCatalog {
             .sorted { $0.0.order < $1.0.order }
             .map { WindowSection(title: $0.0.label, isCurrent: $0.0.isCurrent, windows: $0.1) }
         if !minimised.isEmpty {
-            sections.append(WindowSection(title: "Minimised", isCurrent: false, windows: minimised))
+            sections.append(WindowSection(title: "Minimised", isCurrent: false, windows: minimised, isMinimised: true))
         }
         return sections
     }
